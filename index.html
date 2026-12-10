@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Studio — Gelişmiş PDF Yönetimi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="style.css" rel="stylesheet">
+    
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+    <!-- UI/UX Creative Overlays -->
+    <div id="cursor-glow"></div>
+    <div id="top-progress"></div>
+    <div id="toast-container" class="toast-container"></div>
+
+    <div class="sidebar">
+        <div class="logo-container">
+            <h1>PDF Studio</h1>
+            <p class="subtitle">İmza gizleme, dosyaları birleştirme, ayırma, dönüştürme ve kolayca metin ekleme.</p>
+        </div>
+
+        <div class="tabs-container">
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="tab-redaksiyon">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    Redaksiyon
+                </button>
+                <button class="tab-btn" data-tab="tab-merge">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12h18"></path><path d="M12 3v18"></path></svg>
+                    Birleştir
+                </button>
+                <button class="tab-btn" data-tab="tab-organize">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    Organize
+                </button>
+                <button class="tab-btn" data-tab="tab-text">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+                    Metin/Görsel
+                </button>
+                <button class="tab-btn" data-tab="tab-ai">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"></path><path d="M9 13H5"></path><path d="M19 13h-4"></path><path d="M12 9v4"></path></svg>
+                    AI Asistan
+                </button>
+                <button class="tab-btn" data-tab="tab-imza">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    İmza
+                </button>
+                <button class="tab-btn" data-tab="tab-gelismis">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    Gelişmiş
+                </button>
+                <button class="tab-btn" data-tab="tab-convert">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+                    Dönüştür
+                </button>
+                <button class="tab-btn" data-tab="tab-guvenlik">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 11.5v6.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6.5C3 10.12 3.84 9 5 9h14c1.16 0 2 1.12 2 2.5z"></path><path d="M7 9V7a5 5 0 0 1 10 0v2"></path><circle cx="12" cy="15" r="1.5"></circle></svg>
+                    Güvenlik
+                </button>
+                <button class="tab-btn" data-tab="tab-kilavuz">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                    Kılavuz
+                </button>
+            </div>
+        </div>
+
+        <!-- Yükleme Modülü -->
+        <div class="file-upload-wrapper" style="padding: 1rem 1.5rem 0;" id="global-upload-wrapper">
+            <label class="btn-upload">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span id="upload-label-text">PDF Dosyası Seç</span>
+                <input type="file" id="file-input" accept="application/pdf" hidden>
+            </label>
+        </div>
+
+        <!-- 1. REDAKSİYON TABI -->
+        <div class="tab-content active" id="tab-redaksiyon">
+            <div class="control-group">
+                <div class="page-controls">
+                    <button id="prev-btn" class="btn-icon" disabled title="Önceki Sayfa">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <div class="page-info">
+                        Sayfa <span id="page-num">0</span> / <span id="page-count">0</span>
+                    </div>
+                    <button id="next-btn" class="btn-icon" disabled title="Sonraki Sayfa">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                </div>
+                
+                <div>
+                    <label for="search-names">Aranacak İsim/Kelime (Virgülle ayırın):</label>
+                    <input type="text" id="search-names" placeholder="Örn: Efe, Ahmet, İmza" value="imza">
+                </div>
+                
+                <details style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;" open>
+                    <summary style="cursor: pointer; font-weight: 600;">Akıllı KVKK Tespitleri</summary>
+                    <div class="kvkk-options" style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.45rem; padding-left: 0.25rem;">
+                        <label class="checkbox-inline"><input type="checkbox" id="kvkk-tc" checked> T.C. Kimlik No</label>
+                        <label class="checkbox-inline"><input type="checkbox" id="kvkk-iban"> IBAN Numarası</label>
+                        <label class="checkbox-inline"><input type="checkbox" id="kvkk-phone"> Telefon Numarası</label>
+                        <label class="checkbox-inline"><input type="checkbox" id="kvkk-email"> E-Posta Adresi</label>
+                        <label class="checkbox-inline"><input type="checkbox" id="kvkk-date"> Tarihler (Örn: 12.04.2024)</label>
+                    </div>
+                </details>
+
+                <details style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                    <summary style="cursor: pointer; font-weight: 600;">Otomatik Kutu Ayarları</summary>
+                    <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                        <label>Yatay Boşluk (Padding): <span id="val-w">8</span>px <input type="range" id="opt-w" min="0" max="60" value="8" oninput="document.getElementById('val-w').textContent=this.value"></label>
+                        <label>Dikey Boşluk (Padding): <span id="val-h">6</span>px <input type="range" id="opt-h" min="0" max="40" value="6" oninput="document.getElementById('val-h').textContent=this.value"></label>
+                        <label>Dikey Kaydırma: <span id="val-y">0</span>px <input type="range" id="opt-y" min="-30" max="30" value="0" oninput="document.getElementById('val-y').textContent=this.value"></label>
+                    </div>
+                </details>
+
+                <label class="checkbox-inline" style="margin-top: 0.25rem; padding-top: 0.5rem; border-top: 1px solid var(--border-light); color: var(--text-primary);" title="Redakte edilen sayfaları görsele çevirerek siyah kutu altındaki metnin kopyalanmasını kalıcı olarak engeller.">
+                    <input type="checkbox" id="real-redact-check" checked>
+                    <span>Kalıcı KVKK Kapatma (Alt metni yok et)</span>
+                </label>
+                
+                <button id="auto-redact-btn" class="btn btn-secondary" disabled>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                    Akıllı Tara &amp; Kapat (OCR)
+                </button>
+                <button id="undo-btn" class="btn btn-danger" disabled>Son Çizimi Geri Al</button>
+            </div>
+            
+            <button id="download-redact-btn" class="btn btn-success" disabled>İşle &amp; İndir</button>
+        </div>
+
+        <!-- 2. BİRLEŞTİR TABI -->
+        <div class="tab-content" id="tab-merge">
+            <div class="instructions-box mb-4" style="margin-top:0; margin-bottom:1rem;">
+                <strong>Çoklu Seçim:</strong>
+                Birden fazla PDF seçip yükleyin. Sürükle bırak ile sırasını değiştirebilirsiniz.
+            </div>
+            <div class="merge-list" id="merge-list-container">
+                <!-- PDF list goes here -->
+            </div>
+            <button id="download-merge-btn" class="btn btn-success" disabled style="margin-top:auto">Tümünü Birleştir &amp; İndir</button>
+        </div>
+
+        <!-- 3. ORGANİZE TABI -->
+        <div class="tab-content" id="tab-organize">
+            <div class="control-group">
+                <div style="display:flex; justify-content:space-between; gap: 0.5rem;">
+                    <button class="btn btn-secondary" id="org-sel-all" style="font-size:0.8rem">Tümünü Seç</button>
+                    <button class="btn btn-secondary" id="org-sel-none" style="font-size:0.8rem">Temizle</button>
+                </div>
+                <button class="btn btn-secondary" id="org-rotate-btn" disabled>Seçileni 90° Döndür</button>
+                <button class="btn btn-danger" id="org-delete-btn" disabled>Seçileni Sil</button>
+                <button class="btn btn-secondary" id="org-restore-btn" disabled style="font-size:0.82rem;">Silinen Sayfaları Geri Al</button>
+            </div>
+            <div class="instructions-box">
+                Sayfaları sürükleyerek sırasını değiştirebilir veya sadece seçili sayfaları içeren yeni bir PDF oluşturabilirsiniz.
+                <div style="font-size:0.8rem; margin-top:0.35rem; opacity:0.85">
+                    <em>İpucu: Hiçbir sayfa seçmezseniz silinmeyen tüm sayfalar indirilir.</em>
+                </div>
+            </div>
+            <button id="download-org-btn" class="btn btn-success" disabled>Yeni PDF Oluştur</button>
+        </div>
+
+        <!-- 4. METİN / GÖRSEL EKLE TABI -->
+        <div class="tab-content" id="tab-text">
+            <div class="control-group">
+                <div class="page-controls">
+                    <button id="text-prev-btn" class="btn-icon" disabled title="Önceki Sayfa">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <div class="page-info">Sayfa <span id="text-page-num">0</span> / <span id="text-page-count">0</span></div>
+                    <button id="text-next-btn" class="btn-icon" disabled title="Sonraki Sayfa">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                </div>
+                
+                <div style="margin-bottom: 0.25rem; display:flex; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem;">
+                    <label class="checkbox-inline"><input type="radio" name="add-mode" value="text" checked> 📝 Metin Yaz</label>
+                    <label class="checkbox-inline"><input type="radio" name="add-mode" value="image"> 🖼️ Resim/İmza Ekle</label>
+                </div>
+
+                <div id="add-text-panel" style="display:flex; flex-direction:column; gap:0.75rem;">
+                    <div>
+                        <label for="add-text-input">Eklenecek Metin:</label>
+                        <input type="text" id="add-text-input" placeholder="Buraya yazın..." value="GİZLİDİR">
+                    </div>
+                    <div style="display:flex; gap: 0.5rem;">
+                        <div style="flex:1">
+                            <label for="add-text-color">Renk:</label>
+                            <input type="color" id="add-text-color" value="#ef4444" style="height:38px; padding:0.2rem">
+                        </div>
+                        <div style="flex:1">
+                            <label for="add-text-size">Boyut (pt):</label>
+                            <input type="number" id="add-text-size" value="24" min="8" max="150" style="height:38px;">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="add-image-panel" style="display:none;">
+                    <div>
+                        <label for="add-image-input">Bilgisayardan Resim Seç (PNG/JPG):</label>
+                        <input type="file" id="add-image-input" accept="image/png, image/jpeg" style="font-size:0.8rem; margin-top:0.3rem; width:100%;">
+                        <small style="color:var(--text-secondary); display:block; margin-top:0.35rem" id="img-loaded-label">Henüz resim seçilmedi.</small>
+                    </div>
+                    <div style="margin-top:0.65rem">
+                        <label>Resim Boyutu (Sayfa Genişliği %): <span id="val-img-sz">25</span>%</label>
+                        <input type="range" id="add-image-size" min="5" max="100" value="25" oninput="document.getElementById('val-img-sz').textContent=this.value">
+                    </div>
+                </div>
+
+                <div class="instructions-box" style="margin-top:0.25rem;">
+                    Sağdaki PDF sayfasına tıklayarak ekleyin. Görselleri sürükleyip taşıyabilir, sağ alt köşesinden boyutlandırabilir veya <strong>sağ tıklayarak</strong> silebilirsiniz.
+                </div>
+                <button id="text-undo-btn" class="btn btn-danger" disabled>Son İşlemi Sil</button>
+            </div>
+            <button id="download-text-btn" class="btn btn-success" disabled>İşle &amp; İndir</button>
+        </div>
+
+        <!-- 5. GELİŞMİŞ TABI -->
+        <div class="tab-content" id="tab-gelismis">
+            <div class="control-group">
+                <h3 style="margin-top:0; color:var(--text-primary); font-size:1.1rem;">Filigran &amp; Sayfa Araçları</h3>
+                <div>
+                    <label for="watermark-text">Filigran (Watermark) Metni:</label>
+                    <input type="text" id="watermark-text" placeholder="Örn: GİZLİDİR veya KOPYA">
+                </div>
+                <div>
+                    <label>Filigran Opaklığı (Saydamlık): <span id="val-wo">0.3</span></label>
+                    <input type="range" id="watermark-opacity" min="0.1" max="1" step="0.1" value="0.3" oninput="document.getElementById('val-wo').textContent=this.value">
+                </div>
+                
+                <div style="margin-top: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+                    <label class="checkbox-inline" style="font-size:0.9rem; color:var(--text-primary);">
+                        <input type="checkbox" id="page-numbers-check"> Sayfa Numaraları Ekle (Sağ Alt Köşe)
+                    </label>
+                </div>
+
+                <div style="margin-top: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+                    <h4 style="margin: 0 0 0.4rem;">PDF'i Görsel Yap (.ZIP)</h4>
+                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.6rem; line-height:1.4">Tüm sayfaları yüksek kaliteli PNG dosyası haline getirip ZIP olarak indirebilirsiniz.</p>
+                    <button id="download-zip-btn" class="btn btn-secondary" disabled>
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        Tüm Sayfaları Resim Olarak İndir
+                    </button>
+                </div>
+
+                <div style="margin-top: 0.5rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+                    <button id="goto-security-btn" class="btn btn-secondary" style="font-size:0.82rem;">
+                        🔒 Şifreleme &amp; Kilit Kırma (Güvenlik Sekmesi)
+                    </button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h4 style="margin: 0 0 0.5rem; color:var(--text-primary);">API Yönetimi</h4>
+                <div style="display:flex; flex-direction:column; gap:0.75rem;">
+                    <div>
+                        <label for="api-secret-key-adv">ConvertAPI Key (Dönüştürme &amp; Şifreleme):</label>
+                        <input type="password" id="api-secret-key-adv" placeholder="ConvertAPI Secret yazın...">
+                    </div>
+                    <div>
+                        <label for="gemini-api-key-adv">Gemini API Key (AI Asistan için - Opsiyonel):</label>
+                        <input type="password" id="gemini-api-key-adv" placeholder="Google AI Studio Key yazın...">
+                    </div>
+                </div>
+                <button id="save-api-key-btn-adv" class="btn btn-primary" style="margin-top:0.5rem;">Anahtarları Kaydet</button>
+            </div>
+            
+            <button id="download-advanced-btn" class="btn btn-success" disabled>Gelişmiş Değişiklikleri İşle &amp; İndir</button>
+        </div>
+
+        <!-- 6. AI ASISTAN TABI -->
+        <div class="tab-content" id="tab-ai">
+            <div class="control-group">
+                <h3 style="margin:0; color:var(--text-primary); font-size:1.1rem; display:flex; align-items:center; gap:8px;">
+                     🤖 AI Analiz
+                </h3>
+                <div class="instructions-box accent" style="margin-top:0.5rem;">
+                    AI Analiz ekranı sağ tarafta açıldı. Gemini API anahtarı girerseniz bulut yapay zeka ile, girmezseniz yerel analiz motoruyla belgeyi inceleyebilirsiniz.
+                </div>
+                <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.5rem;">
+                    <button class="btn btn-secondary" onclick="document.getElementById('ai-chat-input').focus()">Soru Sormaya Başla</button>
+                    <button class="btn btn-secondary" id="ai-goto-apikey-btn" style="font-size:0.8rem;">🔑 Gemini API Anahtarı Ayarla</button>
+                    <p style="font-size:0.75rem; color:var(--text-muted); text-align:center; margin:0.25rem 0 0;">Sağdaki paneli kullanın ➡️</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. İMZA TABI -->
+        <div class="tab-content" id="tab-imza">
+            <div class="control-group">
+                <h3 style="margin-top:0; color:var(--text-primary); font-size:1.1rem;">✍️ Dijital İmza Modülü</h3>
+                <div style="background:white; border-radius:0.5rem; overflow:hidden; border: 1px solid var(--border);">
+                    <canvas id="signature-pad" width="320" height="160" style="cursor:crosshair; width:100%; height:160px; display:block;"></canvas>
+                </div>
+                <div style="display:flex; gap:0.5rem;">
+                    <button id="clear-sig-btn" class="btn btn-secondary" style="flex:1;">Temizle</button>
+                    <button id="save-sig-btn" class="btn btn-primary" style="flex:1;">İmzayı Kaydet</button>
+                </div>
+                <div class="instructions-box accent" style="margin-top:0;">
+                    İmzanızı kutuya çizin ve "İmzayı Kaydet"e basın. Otomatik olarak yerleştirme moduna geçeceksiniz; belgede istediğiniz yere tıklayın.
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <h4 style="margin:0 0 0.25rem; color:var(--text-primary);">Hazır Damgalar</h4>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+                    <button class="btn btn-secondary stamp-btn" data-text="ONAYLANDI">✅ ONAYLANDI</button>
+                    <button class="btn btn-secondary stamp-btn" data-text="GİZLİDİR">🔒 GİZLİDİR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 8. DÖNÜŞTÜR TABI -->
+        <div class="tab-content" id="tab-convert">
+            <div class="instructions-box accent" style="margin-top:0; margin-bottom:1rem;">
+                <strong>☁️ Bulut &amp; Yerel Dönüştürücü</strong><br>
+                PDF ↔ Metin ve Resim → PDF yerel çalışır. Word/Excel/Sunum dönüşümleri için ConvertAPI Secret Key gerekir.
+            </div>
+
+            <div class="control-group" style="padding-bottom:1rem; margin-bottom: 1rem;">
+                <label for="api-secret-key-conv">ConvertAPI Token / Secret: <a href="https://www.convertapi.com/a/authentication" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">(Token Al)</a></label>
+                <div style="display:flex; gap:0.5rem">
+                    <input type="password" id="api-secret-key-conv" placeholder="API Token veya Secret değerini girin">
+                    <button id="save-api-key-btn-conv" class="btn btn-secondary" style="width:90px; flex-shrink:0;">Kaydet</button>
+                </div>
+                <button id="test-convert-api-btn" class="btn btn-secondary" style="font-size:0.78rem; padding:0.5rem;">🔌 ConvertAPI Anahtarını Test Et</button>
+            </div>
+
+            <div class="control-group">
+                <h3 style="margin-top:0; margin-bottom: 0.25rem; color:var(--text-primary); font-size:1.1rem;">Araçlar</h3>
+                <div class="convert-grid convert-grid-2col">
+                    <div class="convert-card active" id="conv-pdf-to-txt">
+                        <span class="icon">📄</span>
+                        <h4>PDF → Metin</h4>
+                        <p>Yerel. .TXT metin çıkarır.</p>
+                    </div>
+                    
+                    <div class="convert-card" id="conv-img-to-pdf">
+                        <span class="icon">🖼️</span>
+                        <h4>Resim → PDF</h4>
+                        <p>Yerel. Resimleri birleştirir.</p>
+                    </div>
+
+                    <div class="convert-card" id="conv-pdf-to-docx">
+                        <span class="icon">📝</span>
+                        <h4>PDF → Word</h4>
+                        <p>API. .DOCX formatına çevirir.</p>
+                    </div>
+
+                    <div class="convert-card" id="conv-pdf-to-xlsx">
+                        <span class="icon">📊</span>
+                        <h4>PDF → Excel</h4>
+                        <p>API. Tabloları .XLSX yapar.</p>
+                    </div>
+
+                    <div class="convert-card" id="conv-pdf-to-pptx">
+                        <span class="icon">📽️</span>
+                        <h4>PDF → Sunum</h4>
+                        <p>API. .PPTX slaytına çevirir.</p>
+                    </div>
+
+                    <div class="convert-card" id="conv-docx-to-pdf">
+                        <span class="icon">📕</span>
+                        <h4>Word → PDF</h4>
+                        <p>API. .DOCX dosyasını PDF yapar.</p>
+                    </div>
+
+                    <div class="convert-card" id="conv-xlsx-to-pdf">
+                        <span class="icon">📙</span>
+                        <h4>Excel → PDF</h4>
+                        <p>API. .XLSX dosyasını PDF yapar.</p>
+                    </div>
+
+                    <div class="convert-card" id="conv-pptx-to-pdf">
+                        <span class="icon">🎞️</span>
+                        <h4>Sunum → PDF</h4>
+                        <p>API. .PPTX dosyasını PDF yapar.</p>
+                    </div>
+                </div>
+                
+                <input type="file" id="img-to-pdf-input" accept="image/*" multiple hidden>
+            </div>
+            
+            <button id="execute-convert-btn" class="btn btn-success">İşlemi Başlat</button>
+        </div>
+
+        <!-- 9. GÜVENLİK TABI -->
+        <div class="tab-content" id="tab-guvenlik">
+            <div class="control-group">
+                <h3 style="margin-top:0; color:var(--text-primary); font-size:1.1rem;">Kriptografi (Şifreleme) Modülü</h3>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom:0.5rem; margin-top:-0.5rem; line-height:1.4;">256-bit AES protokolü ile dosyalarınızı güvenceye alın veya parolası bilinen belgelerin kilidini kalıcı olarak kaldırın.</p>
+                
+                <div class="convert-grid convert-grid-2col">
+                    <div class="convert-card active" id="sec-encrypt">
+                        <span class="icon">🔒</span>
+                        <h4>Şifre ile Kilitle</h4>
+                        <p>Cloud API (AES-256) ile korur.</p>
+                    </div>
+                    <div class="convert-card" id="sec-decrypt">
+                        <span class="icon">🔓</span>
+                        <h4>Şifre Kilidini Kır</h4>
+                        <p>Yerel. Parolayı girip kilitsiz PDF üretin.</p>
+                    </div>
+                </div>
+
+                <div id="security-password-box">
+                    <label for="security-password-input">Belge Şifresi Girin:</label>
+                    <input type="password" id="security-password-input" placeholder="Parola yazın...">
+                </div>
+
+                <div class="instructions-box accent" id="security-info-text" style="margin-top:0;">
+                    Dosyayı seçip parolayı girin. Şifreleme işlemi ConvertAPI kullanır; şifre kırma işlemi tarayıcınızda yerel olarak tamamlanır.
+                </div>
+            </div>
+            <button id="security-execute-btn" class="btn btn-success" disabled>İşlemi Başlat</button>
+        </div>
+
+        <!-- 10. KILAVUZ TABI -->
+        <div class="tab-content" id="tab-kilavuz">
+            <div class="control-group" style="padding: 1.25rem;">
+                <h3 style="margin-top:0; color:var(--text-primary); border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;">🚀 PDF Studio Kullanım Kılavuzu</h3>
+                
+                <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                    <div>
+                        <h4 style="margin:0 0 0.4rem; color:#60a5fa; display:flex; align-items:center; gap:8px;">
+                            1. Akıllı Redaksiyon (KAPATMA)
+                        </h4>
+                        <p style="font-size:0.82rem; line-height:1.5; color:var(--text-secondary); margin:0;">
+                            Hassas bilgileri kalıcı olarak gizleyin. <b>Manuel</b> kutu çizebilir veya <b>Akıllı KVKK</b> taramasıyla T.C. Kimlik, IBAN, telefon ve e-postaları tek tıkla kapatabilirsiniz. Kalıcı kapatma seçeneği açıkken siyah kutu altındaki metin kopyalanamaz. Yanlış çizilen kutuları <u>sağ tıklayarak</u> silebilirsiniz.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h4 style="margin:0 0 0.4rem; color:#10b981; display:flex; align-items:center; gap:8px;">
+                            2. Kusursuz Dönüştürme (CONVERT)
+                        </h4>
+                        <p style="font-size:0.82rem; line-height:1.5; color:var(--text-secondary); margin:0;">
+                            PDF ↔ Metin ve Resim → PDF dönüşümleri cihazınızda yerel çalışır. Word, Excel ve PowerPoint dönüşümleri için <b>ConvertAPI</b> anahtarınızı bir kez kaydetmeniz yeterlidir.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h4 style="margin:0 0 0.4rem; color:#fbbf24; display:flex; align-items:center; gap:8px;">
+                            3. Gelişmiş Güvenlik
+                        </h4>
+                        <p style="font-size:0.82rem; line-height:1.5; color:var(--text-secondary); margin:0;">
+                            Belgelerinizi ConvertAPI ile şifreleyin veya parolasını bildiğiniz kilitli PDF'lerin şifresini cihazınızda yerel olarak kalıcı şekilde kaldırın.
+                        </p>
+                    </div>
+
+                    <div>
+                        <h4 style="margin:0 0 0.4rem; color:#f472b6; display:flex; align-items:center; gap:8px;">
+                            4. Organize, Metin, İmza &amp; AI Asistan
+                        </h4>
+                        <p style="font-size:0.82rem; line-height:1.5; color:var(--text-secondary); margin:0;">
+                            Sayfaları sürükleyip sıralayın, döndürün, silin veya seçili sayfaları ayıklayın. Tam Türkçe karakter desteğiyle metin/filigran ve dijital imza ekleyin. AI Asistan sekmesinde yerel analiz veya Gemini API ile belgenizi sorgulayın.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Footer / Credits (Inside .sidebar!) -->
+        <div class="sidebar-footer">
+            <!-- Theme Toggle -->
+            <button id="theme-toggle" class="btn-icon theme-toggle-btn" title="Temayı Değiştir">
+                <svg id="theme-icon-sun" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                <svg id="theme-icon-moon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            </button>
+
+            <p style="margin:0; font-size:0.7rem; color:var(--text-muted); text-align:center; letter-spacing: 1px;">
+                DESIGNED &amp; DEVELOPED BY
+            </p>
+            <p style="margin:0.2rem 0 0; font-size:0.85rem; color:var(--text-primary); text-align:center; font-family:'Outfit', sans-serif; font-weight:600; letter-spacing: 0.5px;">
+                MUHAMMED EFE DEVECİ
+            </p>
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="main-content" id="main-area">
+        <div id="empty-state" class="hero-section">
+            <div class="hero-content">
+                <h2 class="hero-title">PDF Studio'ya Hoş Geldiniz</h2>
+                <p class="hero-subtitle">Belgelerinizi yönetmenin en akıllı, şık ve güvenli yolu.</p>
+                
+                <div class="hero-features">
+                    <div class="hero-feature-card" data-goto-tab="tab-ai">
+                        <div class="hero-icon">🤖</div>
+                        <h3>Yapay Zeka Asistanı</h3>
+                        <p>Dökümanı Chatbot'a sor, özetle, kritik KVKK ihlallerini tespit et.</p>
+                    </div>
+                    <div class="hero-feature-card" data-goto-tab="tab-guvenlik">
+                        <div class="hero-icon">🔐</div>
+                        <h3>Gelişmiş Güvenlik</h3>
+                        <p>Belgeleri AES-256 ile şifrele veya parolalı kilitlerini yerel olarak kır.</p>
+                    </div>
+                    <div class="hero-feature-card" data-goto-tab="tab-convert">
+                        <div class="hero-icon">🔄</div>
+                        <h3>Kusursuz Dönüşüm</h3>
+                        <p>Düzeni bozmadan Word, Excel, PowerPoint, Metin ve Resim arasında çeviri yapın.</p>
+                    </div>
+                    <div class="hero-feature-card" data-goto-tab="tab-redaksiyon">
+                        <div class="hero-icon">🖋️</div>
+                        <h3>Akıllı Redaksiyon</h3>
+                        <p>Hassas verileri kalıcı olarak gizleyin veya dijital imzanızı ekleyin.</p>
+                    </div>
+                </div>
+
+                <div class="hero-cta-wrapper">
+                    <button id="hero-upload-btn" class="premium-upload-btn">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        Belge Yükleyerek Başlayın
+                    </button>
+                    <p class="hero-cta-hint">Belgeleriniz tarayıcınızda güvenle işlenir.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="ready-state" class="hero-section" style="display: none;">
+            <div class="hero-content">
+                <div id="ready-state-icon" style="font-size: 4.5rem; margin-bottom: 1rem;">📄</div>
+                <h2 class="hero-title" id="ready-state-filename" style="margin-bottom: 0.75rem; font-size: 2rem; word-break: break-word;">Dosya Seçildi</h2>
+                <p class="hero-subtitle" id="ready-state-desc" style="margin-bottom: 0;">Dosyanız işleme hazır. Başlamak için sol menüden <b style="color:var(--text-primary)">"İşlemi Başlat"</b> butonuna tıklayın.</p>
+            </div>
+        </div>
+
+        <div class="canvas-container" id="canvas-wrapper" style="display: none;">
+            <canvas id="pdf-bg-layer"></canvas>
+            <canvas id="pdf-interactive-layer"></canvas>
+        </div>
+
+        <div class="page-grid" id="grid-wrapper" style="display: none;">
+            <!-- Grid öğeleri buraya gelecek -->
+        </div>
+    </div>
+
+    <!-- AI Assistant Split Panel (Docked cleanly to the right edge) -->
+    <div id="ai-split-panel">
+        <h3 style="margin:0 0 1rem; color:var(--text-primary); font-size:1.2rem; display:flex; align-items:center; gap:10px;">
+             🤖 AI Analiz Merkezi
+        </h3>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:1rem;">
+            <button id="ai-summarize-btn-new" class="btn btn-secondary" style="font-size:0.8rem;">📄 Özet</button>
+            <button id="ai-analyze-risk-btn" class="btn btn-secondary" style="font-size:0.8rem;">⚠️ Risk Analizi</button>
+        </div>
+
+        <div id="ai-chat-messages" class="ai-scroll-area">
+            <div id="ai-empty-placeholder" style="color:var(--text-muted); text-align:center; padding:2rem 1rem; border:1px dashed var(--border); border-radius:12px; font-size:0.85rem;">
+                Belge yüklendiğinde buradan analiz yapabilir veya soru sorabilirsiniz.
+            </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:0.75rem; padding-top:1rem; border-top:1px solid var(--border-light);">
+            <div style="display:flex; gap:0.5rem;">
+                <input type="text" id="ai-chat-input" placeholder="Döküman hakkında soru sorun..." style="flex:1; padding: 0.75rem; border-radius:12px;">
+                <button id="ai-chat-send-btn" class="btn btn-primary" style="width:48px; flex-shrink:0; border-radius:12px; display:flex; align-items:center; justify-content:center;" title="Gönder">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </button>
+            </div>
+            <button id="ai-test-btn" class="btn btn-secondary" style="font-size:0.75rem; padding:0.55rem;">🔌 Bağlantıyı &amp; Belgeyi Test Et</button>
+            <small id="ai-engine-badge" style="color:var(--text-muted); font-size:0.72rem; text-align:center;">Yerel Analiz Motoru • Çevrimdışı</small>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
