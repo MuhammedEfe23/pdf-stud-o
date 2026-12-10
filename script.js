@@ -468,8 +468,21 @@ function updateConvertTabControls() {
 }
 
 // ============================================================
-// TABS LOGIC
+// TABS LOGIC & ACTIVE TOOL HEADER
 // ============================================================
+const TOOL_METADATA = {
+    'tab-redaksiyon': { title: 'Akıllı Redaksiyon', desc: 'Hassas bilgileri kalıcı olarak gizleyin veya OCR ile otomatik kapatın.' },
+    'tab-merge':      { title: 'PDF Birleştir', desc: 'Birden fazla PDF belgesini sürükleyip sıralayın ve tek dosyada birleştirin.' },
+    'tab-organize':   { title: 'Sayfa Düzenleyici', desc: 'Sayfaları döndürün, yeniden sıralayın, silin veya seçili sayfaları ayıklayın.' },
+    'tab-text':       { title: 'Metin & Görsel Ekle', desc: 'Tam Türkçe karakter desteğiyle metin veya görsel/imza yerleştirin.' },
+    'tab-imza':       { title: 'Dijital İmza & Damga', desc: 'Kendi imzanızı çizin veya hazır damgalarla belgenizi onaylayın.' },
+    'tab-convert':    { title: 'Dosya Dönüştürücü', desc: 'Yerel ve Bulut API motorlarıyla formatlar arası kusursuz dönüşüm yapın.' },
+    'tab-guvenlik':   { title: 'Güvenlik & Şifreleme', desc: 'AES-256 ile belge kilitleyin veya parolalı PDF kilidini yerel olarak kırın.' },
+    'tab-ai':         { title: 'AI Belge Asistanı', desc: 'Belgenizi yerel motor veya Gemini AI ile özetleyin ve analiz edin.' },
+    'tab-gelismis':   { title: 'Gelişmiş Araçlar', desc: 'Filigran, sayfa numarası, PNG/ZIP dışa aktarım ve API anahtar ayarları.' },
+    'tab-kilavuz':    { title: 'Kullanım Kılavuzu', desc: 'PDF Studio özelliklerine hızlı bakış ve temel ipuçları.' }
+};
+
 document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -478,6 +491,14 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.add('active');
         currentMode = btn.dataset.tab;
         document.getElementById(currentMode)?.classList.add('active');
+
+        const meta = TOOL_METADATA[currentMode];
+        if (meta) {
+            const titleEl = document.getElementById('active-tool-title');
+            const descEl = document.getElementById('active-tool-desc');
+            if (titleEl) titleEl.textContent = meta.title;
+            if (descEl) descEl.textContent = meta.desc;
+        }
 
         const aiPanel = document.getElementById('ai-split-panel');
         if (aiPanel) aiPanel.style.display = currentMode === 'tab-ai' ? 'flex' : 'none';
@@ -560,12 +581,31 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 });
 
 // ============================================================
-// FILE UPLOAD HANDLER
+// FILE UPLOAD & GLOBAL DRAG-AND-DROP HANDLER
 // ============================================================
-fileInputEl.addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files);
-    e.target.value = ''; // Allow re-selecting the same file
-    if (!files.length) return;
+async function handleIncomingFiles(files) {
+    if (!files || !files.length) return;
+
+    // Smart auto-route when dropping image files anywhere
+    const allImages = files.every(f => f.type && f.type.startsWith('image/'));
+    if (allImages) {
+        selectedConvertImages = files;
+        if (currentMode !== 'tab-convert') {
+            switchToTab('tab-convert');
+        }
+        document.querySelectorAll('#tab-convert .convert-card').forEach(c => c.classList.remove('active'));
+        document.getElementById('conv-img-to-pdf')?.classList.add('active');
+        convertActiveMode = 'conv-img-to-pdf';
+        updateConvertTabControls();
+        showToast(`${files.length} adet görsel PDF'e dönüştürmeye hazır!`, 'success');
+        return;
+    }
+
+    // Smart auto-route when dropping multiple PDFs outside Merge tab
+    const pdfCount = files.filter(f => getFileExtension(f) === 'pdf').length;
+    if (pdfCount > 1 && currentMode !== 'tab-merge') {
+        switchToTab('tab-merge');
+    }
 
     if (currentMode === 'tab-merge') {
         const pdfFiles = files.filter(f => getFileExtension(f) === 'pdf');
@@ -584,9 +624,18 @@ fileInputEl.addEventListener('change', async (e) => {
     const file = files[0];
     const fileExt = getFileExtension(file);
 
-    // Handle non-PDF files in Convert tab
+    // Handle Office files (.docx/.xlsx/.pptx) — auto-switch to Convert tab if needed
+    const officeMap = {
+        docx: 'conv-docx-to-pdf', doc: 'conv-docx-to-pdf',
+        xlsx: 'conv-xlsx-to-pdf', xls: 'conv-xlsx-to-pdf',
+        pptx: 'conv-pptx-to-pdf', ppt: 'conv-pptx-to-pdf'
+    };
+
     if (fileExt !== 'pdf') {
-        if (currentMode === 'tab-convert') {
+        if (officeMap[fileExt] || currentMode === 'tab-convert') {
+            if (currentMode !== 'tab-convert') {
+                switchToTab('tab-convert');
+            }
             currentPdfFile = file;
             pdfjsDoc = null;
             isCurrentPdfEncrypted = false;
@@ -595,17 +644,11 @@ fileInputEl.addEventListener('change', async (e) => {
             const secBtn = document.getElementById('security-execute-btn');
             if (secBtn) secBtn.disabled = true;
 
-            // Auto-select matching conversion card if user uploaded docx/xlsx/pptx
-            const extToCard = {
-                docx: 'conv-docx-to-pdf', doc: 'conv-docx-to-pdf',
-                xlsx: 'conv-xlsx-to-pdf', xls: 'conv-xlsx-to-pdf',
-                pptx: 'conv-pptx-to-pdf', ppt: 'conv-pptx-to-pdf'
-            };
-            if (extToCard[fileExt]) {
+            if (officeMap[fileExt]) {
                 document.querySelectorAll('#tab-convert .convert-card').forEach(c => c.classList.remove('active'));
-                const cardEl = document.getElementById(extToCard[fileExt]);
+                const cardEl = document.getElementById(officeMap[fileExt]);
                 if (cardEl) cardEl.classList.add('active');
-                convertActiveMode = extToCard[fileExt];
+                convertActiveMode = officeMap[fileExt];
             }
 
             updateConvertTabControls();
@@ -699,7 +742,55 @@ fileInputEl.addEventListener('change', async (e) => {
             showToast('PDF yüklenirken bir hata oluştu. Dosya bozuk olabilir.', 'error');
         }
     }
+}
+
+fileInputEl.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = '';
+    await handleIncomingFiles(files);
 });
+
+// Global Drag & Drop Support (ignores internal card drag-and-drop)
+(function initGlobalDragDrop() {
+    const overlay = document.getElementById('drop-overlay');
+    if (!overlay) return;
+    let dragCounter = 0;
+
+    function isExternalFileDrag(e) {
+        return e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    }
+
+    window.addEventListener('dragenter', (e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        dragCounter++;
+        overlay.classList.add('visible');
+    });
+
+    window.addEventListener('dragover', (e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+    });
+
+    window.addEventListener('dragleave', (e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) overlay.classList.remove('visible');
+    });
+
+    window.addEventListener('drop', async (e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        dragCounter = 0;
+        overlay.classList.remove('visible');
+        const droppedFiles = Array.from(e.dataTransfer.files || []);
+        if (droppedFiles.length) {
+            await handleIncomingFiles(droppedFiles);
+        }
+    });
+})();
 
 // ============================================================
 // RENDER SINGLE PAGE & NAVIGATION
@@ -2715,4 +2806,14 @@ document.getElementById('ai-summarize-btn-new')?.addEventListener('click', () =>
 document.getElementById('ai-analyze-risk-btn')?.addEventListener('click', () => {
     document.getElementById('ai-chat-input').value = 'Bu belgedeki kritik riskleri ve dikkat edilmesi gereken hukuki/mali maddeleri analiz et.';
     handleAiSend();
+});
+
+// Quick prompt chips inside AI split panel
+document.querySelectorAll('.ai-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+        const prompt = chip.dataset.prompt;
+        if (!prompt) return;
+        document.getElementById('ai-chat-input').value = prompt;
+        handleAiSend();
+    });
 });
